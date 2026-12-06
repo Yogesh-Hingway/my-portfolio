@@ -77,6 +77,7 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [emailNotice, setEmailNotice] = useState("");
+  const [emailNoticeType, setEmailNoticeType] = useState<"success" | "error" | "">("");
   const [isSending, setIsSending] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("light");
   const [themeLoaded, setThemeLoaded] = useState(false);
@@ -111,6 +112,7 @@ export default function Home() {
     const formData = new FormData(form);
 
     setIsSending(true);
+    setEmailNoticeType("");
     setEmailNotice("Sending your message...");
     try {
       const response = await fetch("/api/contact", {
@@ -137,12 +139,14 @@ export default function Home() {
 
       form.reset();
       setEmailNotice("Thanks! Your message has been sent.");
+      setEmailNoticeType("success");
     } catch (error) {
       setEmailNotice(
         error instanceof Error
           ? error.message
           : "Your message could not be sent. Please try again.",
       );
+      setEmailNoticeType("error");
     } finally {
       setIsSending(false);
     }
@@ -155,6 +159,7 @@ export default function Home() {
       window.setTimeout(() => setCopiedEmail(false), 2000);
     } catch {
       setEmailNotice("Copy was unavailable here. Email me at yogeshhingway3721@gmail.com.");
+      setEmailNoticeType("error");
     }
   };
 
@@ -452,7 +457,11 @@ export default function Home() {
             <button className="contact-button" type="submit" disabled={isSending}>
               {isSending ? "Sending..." : "Send message"} {!isSending && <ArrowUpRight />}
             </button>
-            <p className="form-note" aria-live="polite">
+            <p
+              className={`form-note${emailNoticeType ? ` form-note-${emailNoticeType}` : ""}`}
+              role={emailNoticeType === "error" ? "alert" : "status"}
+              aria-live={emailNoticeType === "error" ? "assertive" : "polite"}
+            >
               {emailNotice || "Your message will be sent directly to my inbox."}
             </p>
           </form>

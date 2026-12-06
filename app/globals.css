@@ -7,6 +7,7 @@
   --muted: #6c6d65;
   --accent: #536f57;
   --accent-ink: #fff;
+  --error: #a03c32;
   --line: rgba(36, 37, 32, 0.14);
   --accent-soft: rgba(83, 111, 87, 0.08);
   --accent-line: rgba(83, 111, 87, 0.3);
@@ -26,6 +27,7 @@
   --muted: #aaa99f;
   --accent: #b5c5a1;
   --accent-ink: #1b2018;
+  --error: #ff958a;
   --line: rgba(238, 238, 231, 0.13);
   --accent-soft: rgba(181, 197, 161, 0.08);
   --accent-line: rgba(181, 197, 161, 0.26);
@@ -842,11 +844,26 @@ video {
   color: var(--accent-ink);
 }
 
+.contact-button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
 .contact-form .form-note {
   margin: 0;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   text-align: center;
+}
+
+.contact-form .form-note-success {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.contact-form .form-note-error {
+  color: var(--error);
+  font-weight: 700;
 }
 
 .contact footer {
