@@ -46,6 +46,7 @@ const projects = [
     description:
       "M.Tech AI/ML project for hyper-local AQI forecasting and pollution source attribution. Its explainable multimodal research framework was accepted at IEEE GSCon 2027 (Paper ID 815).",
     stack: ["Python", "FastAPI", "XGBoost", "CatBoost", "SHAP", "LIME", "Conformal Prediction"],
+    link: "https://129-225-94-221.sslip.io/",
   },
   {
     number: "02",
@@ -379,6 +380,11 @@ export default function Home() {
               </div>
               <h3>{project.title}</h3>
               <p>{project.description}</p>
+              {project.link && (
+                <a className="text-link" href={project.link} target="_blank" rel="noreferrer">
+                  Visit live AQI portal <ArrowUpRight size={16} />
+                </a>
+              )}
               <div className="tags">
                 {project.stack.map((tag) => <span key={tag}>{tag}</span>)}
               </div>
