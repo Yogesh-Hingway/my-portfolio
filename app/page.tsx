@@ -1,351 +1,493 @@
-import { AirScale } from "./air-scale";
-import { bandOf, bands, getIndore, median } from "./air";
-import { ContactForm, CopyEmail } from "./contact";
-import { IndiaMap, snapshotDate, stationsPerBand } from "./india-map";
-import { ThemeButton } from "./theme-button";
+"use client";
 
-// The Indore readings refresh at most every 30 minutes.
-export const revalidate = 1800;
+import { MotionConfig, motion, useScroll, useTransform } from "motion/react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Download,
+  Mail,
+  MapPin,
+  Menu,
+  Moon,
+  Sun,
+  X,
+} from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 
-const resume = "/Yogesh_Hingway_Resume.pdf";
-const aqiPortal = "https://129-225-94-221.sslip.io/";
+const navItems = ["About", "Experience", "Projects", "Skills", "Education", "Contact"];
 
-const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
-const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
-
-const rules = [
-  "A missing reading stays missing. It never becomes a zero.",
-  "An index value and a pollutant concentration are different things, and never get mixed.",
-  "One monitor reported by two networks counts once.",
-  "A forecast is a range, not just a number.",
-];
-
-// SAP Business One's own table names for these documents.
-const ledger = [
-  ["Sign up as a vendor or customer", "Business partner", "OCRD"],
-  ["Work through a quotation", "Sales quotation", "OQUT"],
-  ["Place a sales order", "Sales order", "ORDR"],
-  ["Agree long-term terms", "Blanket agreement", "OOAT"],
-  ["Check stock", "Item and warehouse stock", "OITM, OITW"],
-];
-
-// Education dates are known by year only, so those bars run from mid-year to mid-year.
-const history = [
+const experience = [
   {
-    from: 2026.58,
-    dates: "August 2026 to now",
-    title: "Software Engineer",
-    place: "eWorkplace Apps India, Indore",
+    period: "Aug 2026 — Present",
+    role: "Software Engineer",
+    company: "eWorkplace Apps India Pvt. Ltd.",
+    location: "Indore, India",
   },
   {
-    from: 2024.5,
-    dates: "2024 to now",
-    title: "M.Tech, Computer Science (AI & ML)",
-    place: "Technocrats Institute of Technology, Bhopal",
-    study: true,
-  },
-  {
-    from: 2023.42,
-    to: 2026.58,
-    dates: "June 2023 to August 2026",
-    title: ".NET Developer",
-    place: "Silver Touch Technologies, Ahmedabad",
-    detail:
-      "ASP.NET Core applications and REST APIs for vendor, sales and inventory work. I connected them to SAP Business One, moved slow jobs onto RabbitMQ, and tuned PostgreSQL and SQL Server queries.",
-  },
-  {
-    from: 2019.5,
-    to: 2023.42,
-    dates: "2019 to 2023",
-    title: "B.Tech, Electronics & Communication",
-    place: "Sagar Group of Institutions, SISTec GN. CGPA 7.79",
-    study: true,
+    period: "Jun 2023 — Aug 2026",
+    role: ".NET Developer",
+    company: "Silver Touch Technologies Ltd.",
+    location: "Ahmedabad, India",
+    points: [
+      "Developed ASP.NET Core applications and REST APIs for vendor, sales, and inventory workflows.",
+      "Reduced manual processing by 40% through API automation and SAP-integrated workflows.",
+      "Optimized PostgreSQL and SQL Server queries and integrated RabbitMQ for asynchronous processing.",
+    ],
   },
 ];
 
-export default async function Home() {
-  const readings = await getIndore();
-  const naqi = median(readings.map((reading) => reading.naqi));
-  const band = bandOf(naqi);
-  const times = readings.map((reading) => Date.parse(reading.at)).sort((a, b) => a - b);
-  const newest = times[times.length - 1];
-  const measured = `${day.format(newest)}, ${time.formatRange(times[0], newest)}`;
+const projects = [
+  {
+    number: "01",
+    title: "AQI Intelligence Platform",
+    type: "IEEE GSCon 2027 · Accepted",
+    description:
+      "M.Tech AI/ML project for hyper-local AQI forecasting and pollution source attribution. Its explainable multimodal research framework was accepted at IEEE GSCon 2027 (Paper ID 815).",
+    stack: ["Python", "FastAPI", "XGBoost", "CatBoost", "SHAP", "LIME", "Conformal Prediction"],
+    link: "https://129-225-94-221.sslip.io/",
+  },
+  {
+    number: "02",
+    title: "Driving Licence Printing Solution",
+    type: "Government of Uttar Pradesh",
+    description:
+      "I developed secure web and desktop functionality for driving-licence validation, approval, issuance, and high-volume printing.",
+    stack: ["ASP.NET Core", "C#", "SQL Server", "WinForms"],
+  },
+  {
+    number: "03",
+    title: "SAP Vendor & Customer Portals",
+    type: "Enterprise",
+    description:
+      "Role-based vendor onboarding and sales workflows with automated SAP synchronization and consistent business data.",
+    stack: [".NET Core", "SAP Business One", "SAP HANA", "PostgreSQL"],
+  },
+];
 
-  const firstYear = 2019;
-  const today = new Date();
-  const now = today.getFullYear() + today.getMonth() / 12;
-  const lastYear = Math.ceil(now + 0.01);
-  const percent = (year: number) => `${((year - firstYear) / (lastYear - firstYear)) * 100}%`;
+const skillGroups = [
+  ["Backend", "C#", "ASP.NET Core", "ASP.NET MVC", "REST APIs", "Entity Framework"],
+  ["Data", "SQL Server", "PostgreSQL", "Redis", "SAP HANA", "TimescaleDB"],
+  ["Integration", "RabbitMQ", "SAP Business One", "SAP DI API", "Service Layer", "Microservices"],
+  ["Frontend", "JavaScript", "jQuery", "Bootstrap", "React.js", "Next.js"],
+  ["AI / ML", "Python", "FastAPI", "XGBoost", "SHAP", "LIME"],
+];
+
+export default function Home() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [emailNotice, setEmailNotice] = useState("");
+  const [emailNoticeType, setEmailNoticeType] = useState<"success" | "error" | "">("");
+  const [isSending, setIsSending] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("light");
+  const [themeLoaded, setThemeLoaded] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const heroY = useTransform(scrollYProgress, [0, 0.3], [0, 70]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll);
+    const savedTheme = window.localStorage.getItem("portfolio-theme");
+    if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+    setThemeLoaded(true);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!themeLoaded) return;
+    window.localStorage.setItem("portfolio-theme", theme);
+    document.documentElement.dataset.theme = theme;
+  }, [theme, themeLoaded]);
+
+  const scrollTo = (id: string) => {
+    document.getElementById(id.toLowerCase())?.scrollIntoView({ behavior: "smooth" });
+    setMenuOpen(false);
+  };
+
+  const handleContactSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+
+    setIsSending(true);
+    setEmailNoticeType("");
+    setEmailNotice("Sending your message...");
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          email: formData.get("email"),
+          message: formData.get("message"),
+          website: formData.get("website"),
+        }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        const errorMessage =
+          typeof result === "object" &&
+          result !== null &&
+          "error" in result &&
+          typeof result.error === "string"
+            ? result.error
+            : "Your message could not be sent. Please try again.";
+        throw new Error(errorMessage);
+      }
+
+      form.reset();
+      setEmailNotice("Thanks! Your message has been sent.");
+      setEmailNoticeType("success");
+    } catch (error) {
+      setEmailNotice(
+        error instanceof Error
+          ? error.message
+          : "Your message could not be sent. Please try again.",
+      );
+      setEmailNoticeType("error");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const copyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText("yogeshhingway3721@gmail.com");
+      setCopiedEmail(true);
+      window.setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      setEmailNotice("Copy was unavailable here. Email me at yogeshhingway3721@gmail.com.");
+      setEmailNoticeType("error");
+    }
+  };
+
+  const toggleTheme = () => setTheme((current) => current === "dark" ? "light" : "dark");
 
   return (
+    <MotionConfig reducedMotion="user">
     <main>
-      <header className="hero" id="top">
-        <nav aria-label="Main">
-          <a href="#work">Work</a>
-          <a href="#background">Background</a>
-          <a href="#contact">Contact</a>
-          <a href={resume} download>
-            Résumé
+      <motion.div
+        className="progress"
+        style={{ scaleX: scrollYProgress }}
+        aria-hidden="true"
+      />
+
+      <nav className={scrolled ? "nav nav-scrolled" : "nav"} aria-label="Main navigation">
+        <button className="brand" onClick={() => scrollTo("Top")} aria-label="Back to top">
+          YH<span>.</span>
+        </button>
+        <div className="nav-links">
+          {navItems.map((item) => (
+            <button key={item} onClick={() => scrollTo(item)}>
+              {item}
+            </button>
+          ))}
+        </div>
+        <div className="nav-actions">
+          <button
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+          >
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          <a className="nav-resume" href="/Yogesh_Hingway_Resume.pdf" download>
+            Resume <Download size={15} />
           </a>
-          <ThemeButton />
-        </nav>
-
-        <div className="intro">
-          <h1>
-            Yogesh <br />
-            Hingway
-          </h1>
-          <p className="lead">
-            I’m a software engineer in Indore. I’ve spent over three years on .NET and SAP systems, and for
-            my M.Tech I built the air quality platform behind this map.
-          </p>
-          <p className="reading">
-            Indore’s last air quality reading:{" "}
-            <b>
-              {naqi}, {bands[band].name.toLowerCase()}
-            </b>
-            . That’s the median of {readings.length} stations on {measured}.
-          </p>
-          <p className="actions">
-            <a className="button" href={resume} download>
-              Download résumé
-            </a>
-            <a href={aqiPortal} target="_blank" rel="noreferrer">
-              Open the live platform
-            </a>
-          </p>
         </div>
+        <button
+          className="menu-button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label="Toggle navigation"
+          aria-expanded={menuOpen}
+        >
+          {menuOpen ? <X /> : <Menu />}
+        </button>
+      </nav>
 
-        <IndiaMap naqi={naqi} band={bands[band].name} />
-        <AirScale stations={stationsPerBand} />
-      </header>
+      {menuOpen && (
+        <motion.div
+          className="mobile-menu"
+          initial={{ opacity: 0, y: -16 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          {navItems.map((item) => (
+            <button key={item} onClick={() => scrollTo(item)}>
+              {item}
+            </button>
+          ))}
+          <button className="mobile-theme" onClick={toggleTheme}>
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+            Switch to {theme === "dark" ? "light" : "dark"} theme
+          </button>
+          <a className="nav-resume" href="/Yogesh_Hingway_Resume.pdf" download>
+            Resume <Download size={15} />
+          </a>
+        </motion.div>
+      )}
 
-      <section id="work">
-        <h2>What I’ve built</h2>
-
-        <article className="project aqi">
-          <div>
-            <h3>AQI Intelligence Platform</h3>
-            <p>
-              My M.Tech project. About every 20 minutes it collects air, weather and fire data from WAQI,
-              OpenAQ, Open-Meteo and NASA FIRMS, covering more than 15,000 stations. It forecasts the next 1
-              to 72 hours and shows what pushed each forecast up or down.
-            </p>
-            <p>
-              <a href={aqiPortal} target="_blank" rel="noreferrer">
-                Open the live platform
-              </a>
-            </p>
-            <h4>Rules I build it by</h4>
-            <ul>
-              {rules.map((rule) => (
-                <li key={rule}>{rule}</li>
-              ))}
-            </ul>
-            <p className="stack">
-              Python, FastAPI, PostgreSQL with TimescaleDB, CatBoost, SHAP, LIME, Celery, Redis and Next.js,
-              on two Oracle Cloud VMs.
-            </p>
-          </div>
-
-          <div>
-            <figure className="stations">
-              <figcaption>
-                <b>
-                  One city, {readings.length} stations, {new Set(readings.map((reading) => reading.naqi)).size}{" "}
-                  different answers
-                </b>
-                Regional Park and Residency Area are 4 km apart. A single number for Indore hides that, so
-                the platform works station by station.
-              </figcaption>
-              <ul>
-                {readings.map((reading) => (
-                  <li key={reading.place}>
-                    <span>{reading.place}</span>
-                    <i
-                      data-band={bandOf(reading.naqi)}
-                      style={{ width: `${(reading.naqi / readings[readings.length - 1].naqi) * 100}%` }}
-                    />
-                    <b>{reading.naqi}</b>
-                  </li>
-                ))}
-              </ul>
-              <small>National AQI, {measured}. Read from the platform.</small>
-            </figure>
-
-            <div className="paper">
-              <h4>The paper behind it</h4>
+      <section className="hero" id="top">
+        <motion.div className="hero-inner" style={{ y: heroY }}>
+          <div className="hero-copy">
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7 }}
+              className="availability"
+            >
+              <span /> INDORE, INDIA <i /> OPEN TO NEW ROLES
+            </motion.div>
+            <motion.h1
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.08 }}
+            >
+              Yogesh
+              <br />
+              <em>Hingway.</em>
+            </motion.h1>
+            <p className="hero-role">Software Engineer <span>/</span> Software &amp; AI/ML</p>
+            <motion.div
+              className="hero-bottom"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.18 }}
+            >
               <p>
-                <cite>
-                  An Explainable Multimodal AI Framework for Hyper-Local Air Quality Forecasting and
-                  Pollution Source Attribution
-                </cite>
-                . Accepted at IEEE GSCon 2027, paper 815.
+                I build software across backend systems and web applications, and I’m
+                actively working on AI/ML projects and research. My current research
+                explores explainable, hyper-local air-quality forecasting.
               </p>
-              <dl>
-                <div>
-                  <dt>Stations it was tested on</dt>
-                  <dd>4,037</dd>
-                </div>
-                <div>
-                  <dt>Average error at stations it had never seen</dt>
-                  <dd>11.36 AQI points</dd>
-                </div>
-                <div>
-                  <dt>Average error on later dates</dt>
-                  <dd>11.82 AQI points</dd>
-                </div>
-                <div>
-                  <dt>Readings that landed inside its 90% range</dt>
-                  <dd>86.6 to 92.7%</dd>
-                </div>
-              </dl>
+            </motion.div>
+            <div className="hero-links">
+              <button className="primary-link" onClick={() => scrollTo("Projects")}>
+                Selected work <ArrowDown size={16} />
+              </button>
+              <button className="quiet-link" onClick={() => scrollTo("Contact")}>
+                Let’s talk <ArrowUpRight size={16} />
+              </button>
             </div>
           </div>
-        </article>
 
-        <article className="project sap">
-          <div>
-            <h3>Vendor and customer portals for SAP</h3>
-            <p>
-              Web portals where vendors and customers handle their own onboarding, quotations and orders.
-              Each role sees only its own work, and everything syncs to SAP Business One through the DI API
-              and Service Layer.
-            </p>
-            <p className="stack">ASP.NET Core, SAP Business One, SAP HANA and PostgreSQL.</p>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">In the portal</th>
-                <th scope="col">In SAP Business One</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ledger.map(([action, document, tables]) => (
-                <tr key={tables}>
-                  <td>{action}</td>
-                  <td>
-                    {document} <code>{tables}</code>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </article>
-
-        <div className="pair">
-          <article className="project">
-            <div className="licence">
-              <svg viewBox="0 0 90 110" aria-hidden="true">
-                <circle cx="45" cy="42" r="19" />
-                <path d="M8 110c0-24 16-38 37-38s37 14 37 38z" />
-              </svg>
-              <dl>
-                <div>
-                  <dt>1. Client</dt>
-                  <dd>Government of Uttar Pradesh</dd>
-                </div>
-                <div>
-                  <dt>2. Stages</dt>
-                  <dd>Validate, approve, issue, print</dd>
-                </div>
-                <div>
-                  <dt>3. My part</dt>
-                  <dd>Web and desktop software</dd>
-                </div>
-                <div>
-                  <dt>4. Built with</dt>
-                  <dd>ASP.NET Core, C#, SQL Server, WinForms</dd>
-                </div>
-              </dl>
+          <motion.aside
+            className="profile-sheet"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.2 }}
+            aria-label="Professional profile"
+          >
+            <div className="sheet-heading">
+              <span>PROFILE</span>
+              <span>01 — 04</span>
             </div>
-            <h3>Driving licence printing</h3>
+            <dl className="profile-facts">
+              <div><dt>Currently</dt><dd>Software Engineer <small>eWorkplace Apps India</small></dd></div>
+              <div><dt>Previously</dt><dd>.NET Developer <small>Silver Touch Technologies</small></dd></div>
+              <div><dt>Current work</dt><dd>AI/ML projects &amp; research <small>Explainable, hyper-local AQI forecasting</small></dd></div>
+              <div><dt>Experience</dt><dd>3+ years <small>Enterprise application development</small></dd></div>
+            </dl>
+            <div className="profile-stack">
+              <span>C# / .NET</span>
+              <span>Python / AI/ML</span>
+              <span>SAP B1</span>
+              <span>APIs &amp; web</span>
+            </div>
+            <a className="sheet-link" href="/Yogesh_Hingway_Resume.pdf" download>
+              Download resume <Download size={15} />
+            </a>
+          </motion.aside>
+        </motion.div>
+      </section>
+
+      <section className="section about" id="about">
+        <div className="section-label">01 / About</div>
+        <motion.div
+          className="about-grid"
+          initial={{ opacity: 0, y: 32 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-100px" }}
+        >
+          <h2>Engineering across software and AI.</h2>
+          <div className="about-copy">
             <p>
-              Software that takes a driving licence from the first check to the printed card, including the
-              citizen records behind it.
+              Software Engineer with 3+ years of professional experience building
+              applications, APIs, data workflows, and integrations.
             </p>
+            <p>
+              My toolkit spans .NET, web technologies, databases, and Python-based ML.
+              Alongside software engineering, I’m actively developing AI/ML projects
+              and conducting research. My hyper-local AQI forecasting and pollution
+              source attribution framework was accepted at IEEE GSCon 2027 (Paper ID
+              815). ERP and SAP Business One are part of my enterprise experience.
+            </p>
+            <a className="text-link" href="mailto:yogeshhingway3721@gmail.com">
+              Let’s work together <ArrowUpRight size={17} />
+            </a>
+          </div>
+        </motion.div>
+      </section>
+
+      <section className="section experience" id="experience">
+        <div className="section-label">02 / Experience</div>
+        <h2 className="section-title">Career journey</h2>
+        <div className="timeline">
+          {experience.map((job, index) => (
+            <motion.article
+              className="timeline-row"
+              key={job.role}
+              initial={{ opacity: 0, x: -24 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-80px" }}
+              transition={{ delay: index * 0.08 }}
+            >
+              <div className="timeline-period">{job.period}</div>
+              <div className="timeline-main">
+                <h3>{job.role}</h3>
+                <p className="company">{job.company}</p>
+                <p className="location"><MapPin size={14} /> {job.location}</p>
+                {job.points && (
+                  <ul>
+                    {job.points.map((point) => <li key={point}>{point}</li>)}
+                  </ul>
+                )}
+              </div>
+            </motion.article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section projects" id="projects">
+        <div className="section-label">03 / Selected work</div>
+        <h2 className="section-title">Projects &amp; impact</h2>
+        <div className="project-list">
+          {projects.map((project, index) => (
+            <motion.article
+              className="project-card"
+              key={project.title}
+              initial={{ opacity: 0, y: 40 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-80px" }}
+              transition={{ delay: index * 0.07 }}
+              whileHover={{ y: -6 }}
+            >
+              <div className="project-head">
+                <span>{project.number}</span>
+                <span className="project-type">{project.type}</span>
+              </div>
+              <h3>{project.title}</h3>
+              <p>{project.description}</p>
+              {project.link && (
+                <a className="text-link" href={project.link} target="_blank" rel="noreferrer">
+                  Visit live AQI portal <ArrowUpRight size={16} />
+                </a>
+              )}
+              <div className="tags">
+                {project.stack.map((tag) => <span key={tag}>{tag}</span>)}
+              </div>
+            </motion.article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section skills" id="skills">
+        <div className="section-label">04 / Expertise</div>
+        <h2 className="section-title">Technology toolbox</h2>
+        <div className="skill-grid">
+          {skillGroups.map(([title, ...skills], index) => (
+            <motion.div
+              className="skill-column"
+              key={title}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: index * 0.06 }}
+            >
+              <h3>{title}</h3>
+              {skills.map((skill) => <span key={skill}>{skill}</span>)}
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      <section className="section education" id="education">
+        <div className="section-label">05 / Education</div>
+        <h2 className="section-title">Academic foundation</h2>
+        <div className="education-grid">
+          <article>
+            <span>2024 — Present</span>
+            <h3>M.Tech — Computer Science</h3>
+            <p>Artificial Intelligence &amp; Machine Learning</p>
+            <small>Technocrats Institute of Technology, Bhopal</small>
           </article>
-
-          <article className="project">
-            <ul className="checklist">
-              <li>Track KPIs</li>
-              <li>Assign tasks</li>
-              <li>Follow progress</li>
-              <li>Limit access by role</li>
-            </ul>
-            <h3>KP Checklist</h3>
-            <p>A web app for tracking KPIs and the tasks behind them.</p>
-            <p className="stack">ASP.NET MVC, PostgreSQL and jQuery.</p>
+          <article>
+            <span>2019 — 2023</span>
+            <h3>B.Tech — Electronics &amp; Communication</h3>
+            <p>CGPA: 7.79 / 10</p>
+            <small>Sagar Group of Institutions — SISTec GN</small>
           </article>
         </div>
       </section>
 
-      <section id="background">
-        <h2>How I got here</h2>
-        <ol className="history">
-          {history.map((item) => (
-            <li key={item.title} className={item.study ? "study" : undefined}>
-              <div>
-                <h3>{item.title}</h3>
-                <p>{item.place}</p>
-                <p className="dates">{item.dates}</p>
-              </div>
-              <div className="track" aria-hidden="true">
-                <i style={{ left: percent(item.from), right: `calc(100% - ${percent(item.to ?? now)})` }} />
-              </div>
-              {item.detail && <p className="detail">{item.detail}</p>}
-            </li>
-          ))}
-        </ol>
-        <p className="years" aria-hidden="true">
-          {Array.from({ length: lastYear - firstYear }, (_, index) => (
-            <span key={index}>{firstYear + index}</span>
-          ))}
-        </p>
-
-        <div className="tools">
-          <div>
-            <h3>What I’ve used at work</h3>
-            <p>
-              C#, ASP.NET Core and MVC, Web API, Entity Framework Core, LINQ, SQL Server, PostgreSQL, SAP
-              HANA, SAP Business One, RabbitMQ, JavaScript, jQuery, Bootstrap, WinForms.
+      <section className="contact" id="contact">
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+        >
+          <div className="section-label">06 / Contact</div>
+          <h2>Have a project or opportunity?</h2>
+          <p>Let’s build something dependable and impactful.</p>
+          <form className="contact-form" onSubmit={handleContactSubmit}>
+            <label>
+              Your name
+              <input name="name" autoComplete="name" maxLength={100} required />
+            </label>
+            <label>
+              Your email
+              <input name="email" type="email" autoComplete="email" maxLength={254} required />
+            </label>
+            <label className="message-field">
+              Message
+              <textarea name="message" rows={4} maxLength={5000} required />
+            </label>
+            <div className="honeypot" aria-hidden="true">
+              <label>
+                Leave this field blank
+                <input name="website" tabIndex={-1} autoComplete="off" />
+              </label>
+            </div>
+            <button className="contact-button" type="submit" disabled={isSending}>
+              {isSending ? "Sending..." : "Send message"} {!isSending && <ArrowUpRight />}
+            </button>
+            <p
+              className={`form-note${emailNoticeType ? ` form-note-${emailNoticeType}` : ""}`}
+              role={emailNoticeType === "error" ? "alert" : "status"}
+              aria-live={emailNoticeType === "error" ? "assertive" : "polite"}
+            >
+              {emailNotice || "Your message will be sent directly to my inbox."}
             </p>
-          </div>
+          </form>
+        </motion.div>
+        <footer>
+          <span>© 2026 Yogesh Hingway</span>
           <div>
-            <h3>What I use on my own projects</h3>
-            <p>
-              Python, FastAPI, CatBoost, XGBoost, LightGBM, SHAP, LIME, TimescaleDB, Redis, Celery, Next.js,
-              React, Linux.
-            </p>
+            <a href="mailto:yogeshhingway3721@gmail.com" aria-label="Email"><Mail /></a>
+            <a href="https://www.linkedin.com/in/yogeshhingway/" aria-label="LinkedIn" target="_blank" rel="noreferrer">in</a>
           </div>
-        </div>
+          <div className="footer-actions">
+            <button className="copy-email" onClick={copyEmail}>
+              {copiedEmail ? <Check size={14} /> : <Copy size={14} />}
+              {copiedEmail ? "Copied" : "Copy email"}
+            </button>
+            <button onClick={() => scrollTo("Top")}>Back to top ↑</button>
+          </div>
+        </footer>
       </section>
-
-      <footer className="contact" id="contact">
-        <div>
-          <h2>Write to me</h2>
-          <p>I’m open to new .NET and backend roles. The form goes straight to my inbox.</p>
-          <CopyEmail />
-          <p className="elsewhere">
-            <a href="https://www.linkedin.com/in/yogeshhingway/" target="_blank" rel="noreferrer">
-              LinkedIn
-            </a>
-            <a href="https://github.com/Yogesh-Hingway" target="_blank" rel="noreferrer">
-              GitHub
-            </a>
-            <a href="https://orcid.org/0009-0005-6719-086X" target="_blank" rel="noreferrer">
-              ORCID
-            </a>
-          </p>
-        </div>
-        <ContactForm />
-        <p className="colophon">
-          Map: {stationsPerBand.reduce((sum, count) => sum + count, 0)} Indian stations as my platform read
-          them on {day.format(Date.parse(snapshotDate))} {snapshotDate.slice(0, 4)}. The bigger the dot, the
-          worse the air.
-        </p>
-      </footer>
     </main>
+    </MotionConfig>
   );
 }
